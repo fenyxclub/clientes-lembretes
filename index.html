@@ -52,10 +52,11 @@ select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px 
 </style>
 </head>
 <body>
-<header><h1>Clientes com lembretes</h1><div class="sub">Confeitaria Doce Maré · Salvador</div><div class="demo">DEMO com dados fictícios. Nada aqui é de cliente real.</div></header>
+<header><h1>Clientes com lembretes</h1><div class="sub">Quem chamar hoje, com mensagem pronta</div><div class="demo hide" id="exb">Exemplo com dados fictícios (Confeitaria Doce Maré). Nada aqui é seu. <button class="g" id="exout" style="min-height:32px;padding:4px 10px;margin-left:6px">Sair do exemplo</button></div></header>
 <main>
 <section id="v-hoje">
   <div class="card"><div class="sub" id="data"></div><h2 style="margin:4px 0 0" id="ctit">Lembretes de hoje</h2><div class="note">O app olha cada cliente e avisa quem você deve chamar. Você confere a mensagem e envia.</div></div>
+  <div id="wel" class="card hide"><h2>Bem-vindo</h2><div class="note">Está vazio porque é todo seu. Em "Novo", anote cada cliente com WhatsApp e há quantos dias comprou. Todo dia o app mostra quem você deve chamar, com mensagem pronta. Tudo fica só neste aparelho.</div><div class="row" style="margin-top:10px"><button class="p" id="wgo">Anotar meu primeiro cliente</button><button class="g" id="wex">Ver um exemplo</button></div></div>
   <div id="alerts"></div>
 </section>
 <section id="v-cli" class="hide">
@@ -68,9 +69,10 @@ select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px 
     <label for="nd">Comprou pela última vez há quantos dias?</label><input id="nd" inputmode="numeric">
     <label for="nc">Costuma comprar a cada quantos dias? (opcional)</label><input id="nc" inputmode="numeric">
     <label for="na">Aniversário (dia/mês, opcional)</label><input id="na" placeholder="15/03">
-    <div class="row" style="margin-top:12px"><button class="p" id="add">Adicionar</button><button class="g" id="reset">Voltar aos exemplos</button></div>
+    <div class="row" style="margin-top:12px"><button class="p" id="add">Adicionar</button></div>
     <p class="note">Ao adicionar, os lembretes de Hoje se atualizam. Os dados ficam só neste aparelho.</p>
   </div>
+  <div class="card"><h2>Exemplo e dados</h2><div class="row"><button class="g" id="exin">Ver um exemplo</button><button class="g" id="clr">Apagar meus dados</button></div></div>
   <div class="card"><h2>Quando o app lembra</h2>
     <p class="note">1. Aniversário: de hoje até 7 dias antes.<br>2. Hora de repetir: passou o intervalo que o cliente costuma comprar.<br>3. Sumido: mais de 45 dias sem comprar, sem intervalo definido.<br>4. Pós-venda: comprou há 1 ou 2 dias, vale perguntar se gostou.</p></div>
 </section>
@@ -79,7 +81,9 @@ select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px 
 <nav><button data-v="hoje" aria-current="page">Hoje</button><button data-v="cli">Clientes</button><button data-v="novo">Novo</button></nav>
 <script>
 (function(){
-var KEY="clientes-lembretes-demo-v1";
+var EX=false;try{EX=localStorage.getItem("clientes-lembretes.mode")==="ex"}catch(e){}
+var KEY=EX?"clientes-lembretes-demo-v1":"clientes-lembretes-real-v1";
+function mode(m){try{localStorage.setItem("clientes-lembretes.mode",m)}catch(e){}location.reload();}
 function ds(n){var d=new Date();d.setDate(d.getDate()+n);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2);}
 function seed(){return {c:[
  {n:"Marina",t:"71900000001",d:12,c:14,a:ds(30)},
@@ -91,12 +95,12 @@ function seed(){return {c:[
  ],f:{}};}
 var S;
 try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-if(!S||!S.c)S=seed();
+if(!S||!S.c)S=EX?seed():{c:[],f:{}};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 function $(i){return document.getElementById(i);}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
 function toast(m){var t=$("toast");t.textContent=m;t.className="on";setTimeout(function(){t.className="";},1800);}
-function wa(t,m){return "https://wa.me/55"+t+"?text="+encodeURIComponent(m);}
+function wa(t,m){t=String(t).replace(/\D/g,"");if(t.indexOf("55")!==0||t.length<12)t="55"+t;return "https://wa.me/"+t+"?text="+encodeURIComponent(m);}
 function diasAte(a){var m=/^(\d{1,2})\/(\d{1,2})$/.exec(a||"");if(!m)return null;var h=new Date();h.setHours(0,0,0,0);var x=new Date(h.getFullYear(),+m[2]-1,+m[1]);if(x<h)x=new Date(h.getFullYear()+1,+m[2]-1,+m[1]);return Math.round((x-h)/864e5);}
 function lembretes(){
  var L=[];
@@ -110,10 +114,11 @@ function lembretes(){
  return L.sort(function(a,b){return a.p-b.p;});
 }
 function draw(){
+ $("exb").className=EX?"demo":"demo hide";$("wel").className=(!EX&&!S.c.length)?"card":"card hide";
  var d=new Date();$("data").textContent=d.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
  var A=lembretes(),h="",pend=A.filter(function(a){return !S.f[a.id];}).length;
  $("ctit").textContent=A.length?(pend+(pend===1?" lembrete":" lembretes")+" para hoje"):"Lembretes de hoje";
- if(!A.length)h='<div class="card"><h2>Tudo em dia</h2><div class="note">Nenhum cliente pedindo atenção hoje.</div></div>';
+ if(!A.length&&S.c.length)h='<div class="card"><h2>Tudo em dia</h2><div class="note">Nenhum cliente pedindo atenção hoje.</div></div>';
  A.forEach(function(a){var ok=S.f[a.id];
   h+='<div class="card al'+(ok?' ok':'')+'"><span class="tag w">'+esc(a.k)+'</span><div class="tit" style="margin-top:6px">'+esc(a.t)+(ok?' ✓':'')+'</div>'+(a.w?'<div class="why">'+esc(a.w)+'</div>':'')+'<div class="msg" style="margin-top:8px">'+esc(a.m)+'</div><div class="row">'+
   (a.tel?'<a href="'+wa(a.tel,a.m)+'" target="_blank" rel="noopener"><button class="p" type="button">Abrir no WhatsApp</button></a>':'')+
@@ -131,10 +136,13 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
 });
 $("busca").oninput=draw;
 $("add").onclick=function(){var n=$("nn").value.trim(),t=$("nt").value.replace(/\D/g,""),d=parseInt($("nd").value,10),a=$("na").value.trim();
+ if(EX){toast("Saia do exemplo para anotar os seus");return;}
  if(!n||!(d>=0)){toast("Preencha nome e dias");return;}
  if(a&&diasAte(a)===null){toast("Aniversário assim: 15/03");return;}
  S.c.push({n:n,t:t,d:d,c:parseInt($("nc").value,10)||0,a:a});save();$("nn").value=$("nt").value=$("nd").value=$("nc").value=$("na").value="";draw();toast("Adicionado");};
-$("reset").onclick=function(){S=seed();save();draw();toast("Exemplos restaurados");};
+$("exin").onclick=function(){mode("ex")};$("wex").onclick=function(){mode("ex")};$("exout").onclick=function(){mode("")};
+$("wgo").onclick=function(){document.querySelector('nav button[data-v=novo]').click()};
+$("clr").onclick=function(){if(confirm("Apagar seus dados deste aparelho?")){try{localStorage.removeItem(KEY)}catch(e){}location.reload()}};
 draw();
 })();
 </script>
